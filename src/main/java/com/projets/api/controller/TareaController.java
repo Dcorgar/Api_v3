@@ -2,12 +2,14 @@ package com.projets.api.controller;
 
 import com.projets.api.dto.TareaDashboardDTO;
 import com.projets.api.model.Tarea;
+import com.projets.api.model.Usuario; // ¡NUEVO IMPORT!
 import com.projets.api.repository.TareaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder; // ¡NUEVO IMPORT!
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+// import org.springframework.web.bind.annotation.PathVariable; // Ya no lo usamos
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -15,36 +17,49 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/tareas") // URL base para Tareas
-@CrossOrigin(origins = "*") // Permitimos CORS
+@RequestMapping("/api/tareas")
+@CrossOrigin(origins = "*")
 public class TareaController {
 
     @Autowired
     private TareaRepository tareaRepository;
 
     /**
-     * Endpoint para obtener las 5 próximas tareas del dashboard de un usuario.
+     * --- ¡ENDPOINT MODIFICADO Y SEGURO! ---
+     * Endpoint para obtener las 5 próximas tareas del dashboard.
+     * Ya no acepta un ID por la URL. En su lugar, obtiene el ID del
+     * usuario autenticado directamente desde el token JWT.
      */
-    @GetMapping("/dashboard/usuario/{idUsuario}")
-    public ResponseEntity<List<TareaDashboardDTO>> getTareasDashboard(
-            @PathVariable Integer idUsuario) {
+    @GetMapping("/dashboard/mis-tareas") // <-- ¡URL CAMBIADA!
+    public ResponseEntity<List<TareaDashboardDTO>> getMisTareasDashboard() {
 
-        // 1. Definimos el estado que queremos excluir (ej. "completada")
+        // 1. Obtener el usuario autenticado (el que viene en el token)
+        Usuario usuarioAutenticado = (Usuario) SecurityContextHolder.getContext()
+                                                    .getAuthentication()
+                                                    .getPrincipal();
+
+        // 2. Usar el ID de ese usuario (¡100% seguro!)
+        Integer idUsuarioSeguro = usuarioAutenticado.getId();
+
+        // 3. Definimos el estado que queremos excluir
         final String ESTADO_EXCLUIDO = "completada";
 
-        // 2. Llamamos al método mágico del repositorio
+        // 4. Llamamos al método del repositorio con el ID seguro
         List<Tarea> tareas = tareaRepository
                 .findTop5ByUsuarioAsignadoIdAndEstadoNotOrderByFechaVencimientoAsc(
-                        idUsuario, ESTADO_EXCLUIDO);
+                        idUsuarioSeguro, ESTADO_EXCLUIDO);
 
-        // 3. Convertimos la lista de Entidades (Tarea) a una lista de DTOs
+        // 5. Convertimos a DTOs
         List<TareaDashboardDTO> dtos = tareas.stream()
-                .map(TareaDashboardDTO::new) // Llama al constructor que creamos
+                .map(TareaDashboardDTO::new)
                 .collect(Collectors.toList());
 
-        // 4. Devolvemos la lista de DTOs (solo los 3 campos)
         return ResponseEntity.ok(dtos);
     }
 
-    // Aquí irán futuros métodos GET, POST, PUT, DELETE para Tareas
+    /**
+     * --- ¡ENDPOINT ANTIGUO ELIMINADO! ---
+     * El método 'getTareasDashboard(@PathVariable Integer idUsuario)'
+     * se ha eliminado para cerrar el agujero de seguridad IDOR.
+     */
 }
